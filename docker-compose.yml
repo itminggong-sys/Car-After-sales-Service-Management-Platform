@@ -1,0 +1,91 @@
+
+services:
+  # 数据库服务
+  db:
+    image: postgres:15-alpine
+    container_name: iveco-db
+    restart: always
+    environment:
+      - POSTGRES_USER=iveco_admin
+      - POSTGRES_PASSWORD=iveco_secret_pass
+      - POSTGRES_DB=iveco_service_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - iveco-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iveco_admin -d iveco_service_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # API 后端服务
+  api-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - DB_HOST=db
+      - DB_USER=iveco_admin
+      - DB_PASS=iveco_secret_pass
+      - DB_NAME=iveco_service_db
+      - API_KEY=${API_KEY} 
+    networks:
+      - iveco-net
+
+  # 管理后台
+  admin-portal:
+    build:
+      context: .
+      dockerfile: Dockerfile.admin
+      args:
+        - API_KEY=${API_KEY}
+    ports:
+      - "8081:80"
+    depends_on:
+      - api-server
+    networks:
+      - iveco-net
+    container_name: iveco-admin
+
+  # Web 官网
+  web-portal:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        - API_KEY=${API_KEY}
+    ports:
+      - "8082:80"
+    depends_on:
+      - api-server
+    networks:
+      - iveco-net
+    container_name: iveco-web
+
+  # 移动端应用
+  mobile-app:
+    build:
+      context: .
+      dockerfile: Dockerfile.mobile
+      args:
+        - API_KEY=${API_KEY}
+    ports:
+      - "8083:80"
+    depends_on:
+      - api-server
+    networks:
+      - iveco-net
+    container_name: iveco-mobile
+
+volumes:
+  postgres_data:
+
+networks:
+  iveco-net:
+    driver: bridge

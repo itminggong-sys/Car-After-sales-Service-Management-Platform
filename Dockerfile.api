@@ -1,0 +1,27 @@
+# Stage 1: Build the Node.js application (if any build steps are needed, e.g., TypeScript compilation)
+FROM node:18-alpine AS builder
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm install --frozen-lockfile
+
+COPY . .
+
+# If your API has a build step (e.g., TypeScript), uncomment and adjust this:
+# RUN yarn build 
+
+# Stage 2: Run the Node.js application
+FROM node:18-alpine
+
+WORKDIR /app
+
+# Copy only necessary files from the builder stage
+COPY --from=builder /app/package.json /app/package-lock.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/server.js ./server.js
+COPY --from=builder /app/metadata.json ./metadata.json
+
+EXPOSE 3000
+
+CMD ["node", "server.js"]
